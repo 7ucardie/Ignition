@@ -103,6 +103,16 @@ Click selects, ↑ and ↓ move the selection, Esc clears the search and then th
 [Patina](https://github.com/7ucardie/Patina). There, Inspect in Redline and Inspect in RustDU are handed
 to the host, and Ignition stops asking launchd while its section is off screen.
 
+**As a Patina module**: `ignition --patina-module` runs Ignition without a window of its own, for Patina
+to show inside its window. Patina sends it the mouse, the keyboard and its theme over stdin; Ignition
+answers with what it drew, its menus (File, View, Item) and its links over stdout (the protocol is
+src/module.rs, the same file in Patina and every module). The scan, the launchd refresh and `codesign`
+run in the module's process, and the Disable… and Enable… dialog is the same one, inside Ignition's
+section. A jump from another app opens as a search: its text, or a folder as its path. Inspect in
+Redline and Inspect in RustDU go to Patina, which opens them in those modules. It quits when Patina
+tells it to or goes away. Patina runs a build of your own when its settings name it:
+`module = /path/to/Ignition.app`.
+
 **Login items without root.** Without the Login Items database, an item an app registered that is not
 loaded shows as Unknown: registered by the app, state unknown. `sudo ignition` reads the database and
 shows On or Off. Ignition never asks for a password itself.
@@ -141,16 +151,17 @@ notarized.
 
 ```sh
 cargo build --release
-sh packaging/macos-app.sh target/release/ignition 0.1.0 out
-SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" sh packaging/macos-app.sh target/release/ignition 0.1.0 out
+sh packaging/macos-app.sh target/release/ignition 0.2.0 out
+SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" sh packaging/macos-app.sh target/release/ignition 0.2.0 out
 ```
 
 ## Layout
 
 ```
-src/main.rs        the program: `ignition::run` with an optional search
-src/lib.rs         the library: `App`, `Link` and `run`, for the Patina suite
+src/main.rs        the program: `ignition::run` with an optional search, or a Patina module
+src/lib.rs         the library: `App`, `Link`, `run` and `serve_module`, for the Patina suite
 src/menu.rs        the menus as data, and the macOS menu bar built from them
+src/module.rs      the Patina module protocol, copied verbatim from Patina
 src/item.rs        one item, whatever it was found in, and when it starts in words
 src/definition.rs  property lists: launchd job definitions, Info.plist, the raw view
 src/launchd.rs     what launchctl says is loaded, running and disabled; disable and enable
@@ -159,7 +170,8 @@ src/cron.rs        crontab lines and their schedule in words
 src/extensions.rs  system extensions from systemextensionsctl
 src/identity.rs    the app a program belongs to and its code signature
 src/scan.rs        background thread: reads every source and builds the items
-src/gui.rs         window: toolbar, table, inspector, the confirmation dialog
+src/gui.rs         window: toolbar, table, inspector, the confirmation dialog; the module's `open`
+tests/module.rs    the binary run as a Patina module
 assets/            icon
 packaging/         macOS .app script
 ```

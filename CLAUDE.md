@@ -18,7 +18,9 @@ The tests read this machine's real state (launchd's jobs, /System/Library/Launch
 launchd), so they only run on macOS. Keep parsing in plain functions with a fixture test:
 `parse_launchd`, `parse_info`, `render`, `parse_list`, `parse_disabled`, `parse_print_services`,
 `toggle_command`, `parse_crontab`, `btm::parse`, `parse_systemextensions`, `parse_codesign`,
-`starts_text`, `calendar_words`, `plist_item`, `state_of`, `is_apple`, `build_rows`, `matches`, `toggle`.
+`starts_text`, `calendar_words`, `plist_item`, `state_of`, `is_apple`, `build_rows`, `matches`, `toggle`,
+`search_for`, `link_to_wire`. tests/module.rs runs the binary as a module: hello, a first frame, Quit,
+and quitting when stdin closes.
 
 ## Rules
 
@@ -38,4 +40,8 @@ launchd), so they only run on macOS. Keep parsing in plain functions with a fixt
   `take_links`, `menus` and `menu_action` are what the Patina suite builds against: change them together
   with [Patina](https://github.com/7ucardie/Patina). src/menu.rs is the suite's menu contract, the same
   file in every app. Embedded, a link goes to the host as a `Link`; standalone it launches the other app.
+- src/module.rs is the Patina suite's module protocol, copied verbatim from Patina: never edit it here
+  alone; change it in Patina and copy it into every module. `ignition --patina-module` serves `App`
+  through it (`serve_module` in src/gui.rs); served, Ignition takes its look from Patina and never sets
+  visuals. Standalone, `ignition` and `ignition <search>` stay as they are.
 - Comment only the why. Update README.md when a source, column, action or script changes.
