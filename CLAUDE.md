@@ -1,0 +1,41 @@
+# Ignition
+
+Everything that starts by itself on your Mac: Rust (edition 2024), egui/eframe, the same stack and
+packaging as [Redline](https://github.com/7ucardie/Redline) and [RustDU](https://github.com/7ucardie/RustDU).
+macOS only.
+
+## Checks
+
+Run all three before saying a change works, and quote their result:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+```
+
+The tests read this machine's real state (launchd's jobs, /System/Library/LaunchDaemons, `codesign` on
+launchd), so they only run on macOS. Keep parsing in plain functions with a fixture test:
+`parse_launchd`, `parse_info`, `render`, `parse_list`, `parse_disabled`, `parse_print_services`,
+`toggle_command`, `parse_crontab`, `btm::parse`, `parse_systemextensions`, `parse_codesign`,
+`starts_text`, `calendar_words`, `plist_item`, `state_of`, `is_apple`, `build_rows`, `matches`, `toggle`.
+
+## Rules
+
+- Ignition only reads. The one call that changes anything is `launchd::set_enabled`
+  (`launchctl disable` or `enable gui/<uid>/<label>`), behind the Disable and Enable dialog, which names
+  the label and the program. It is offered only where `toggle` says so: a launch agent of the user's own
+  session with a plist in a LaunchAgents folder, never one under /System. No `bootout`, and no file is
+  ever modified or deleted. Tests and checks never call it.
+- Never ask for a password and never run anything with sudo. `sfltool dumpbtm` is only run when Ignition
+  itself is root.
+- The window never waits on the disk or a subprocess: the scan and the launchd refresh run on the scan
+  thread, `codesign` on its own threads, `launchctl disable` on a thread of its own.
+- The environment variables in a definition are never read into the model or shown: they often hold
+  secrets. `parse_launchd` removes the keys before anything else looks at the plist, and crontab
+  variable lines are skipped.
+- Ignition is a library with a thin binary. `App::embedded`, `logic`, `ui`, `show_search` and
+  `take_links`, `menus` and `menu_action` are what the Patina suite builds against: change them together
+  with [Patina](https://github.com/7ucardie/Patina). src/menu.rs is the suite's menu contract, the same
+  file in every app. Embedded, a link goes to the host as a `Link`; standalone it launches the other app.
+- Comment only the why. Update README.md when a source, column, action or script changes.
