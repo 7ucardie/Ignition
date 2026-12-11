@@ -15,7 +15,9 @@ mod identity;
 mod item;
 mod launchd;
 pub mod menu;
+/// The Patina suite's module protocol, the same file in Patina and in every module.
+pub mod module;
 mod scan;
 
-pub use gui::{App, Link, run};
+pub use gui::{App, Link, run, serve_module};
 pub use menu::{Menu, MenuItem};

@@ -1610,6 +1610,63 @@ fn find_app(name: &str) -> Option<PathBuf> {
     .find(|p| p.is_dir())
 }
 
+// MARK: as a Patina module
+
+/// `ignition --patina-module`: the app without a window of its own, for Patina to show.
+pub fn serve_module() -> std::io::Result<()> {
+    crate::module::serve("Ignition", VERSION, App::embedded)
+}
+
+/// What a jump from another app asks Ignition to search for. A folder is searched as its path,
+/// which finds the items whose program lies in it; a process is not something Ignition lists.
+fn search_for(request: crate::module::Request) -> Option<String> {
+    use crate::module::Request;
+    match request {
+        Request::Search(text) => Some(text),
+        Request::Folder(folder) => Some(folder.to_string_lossy().into_owned()),
+        Request::Pid(_) => None,
+    }
+}
+
+fn link_to_wire(link: Link) -> crate::module::Link {
+    use crate::module::Link as Wire;
+    match link {
+        Link::Process(pid) => Wire::Process(pid),
+        Link::DiskUsage(folder) => Wire::DiskUsage(folder),
+    }
+}
+
+impl crate::module::Module for App {
+    fn logic(&mut self, ctx: &egui::Context, active: bool) {
+        App::logic(self, ctx, active);
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui) {
+        App::ui(self, ui);
+    }
+
+    fn menus(&self) -> Vec<Menu> {
+        App::menus(self)
+    }
+
+    fn menu_action(&mut self, ctx: &egui::Context, id: &str) {
+        App::menu_action(self, ctx, id);
+    }
+
+    fn take_links(&mut self) -> Vec<crate::module::Link> {
+        App::take_links(self)
+            .into_iter()
+            .map(link_to_wire)
+            .collect()
+    }
+
+    fn open(&mut self, request: crate::module::Request) {
+        if let Some(text) = search_for(request) {
+            self.show_search(&text);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2125,5 +2182,50 @@ mod tests {
         assert_eq!(app.items[app.rows[0]].name, "local.zeta");
         app.move_selection(true);
         assert_eq!(app.chosen().map(|i| i.name.as_str()), Some("local.zeta"));
+    }
+
+    #[test]
+    fn a_jump_from_patina_becomes_a_search() {
+        use crate::module::{Module, Request};
+        assert_eq!(
+            search_for(Request::Search("tailscale".into())).as_deref(),
+            Some("tailscale")
+        );
+        assert_eq!(
+            search_for(Request::Folder("/opt/tools".into())).as_deref(),
+            Some("/opt/tools")
+        );
+        assert_eq!(search_for(Request::Pid(4242)), None);
+
+        let (mut app, _ctl) = app();
+        let (items, _) = sample();
+        app.items = items;
+        app.scanned = true;
+        Module::open(&mut app, Request::Folder("/opt/tools".into()));
+        assert_eq!(app.query, "/opt/tools");
+        app.rebuild_rows();
+        assert_eq!(app.rows.len(), 1);
+        assert_eq!(app.items[app.rows[0]].name, "local.zeta");
+        // What Ignition cannot show leaves the view as it was.
+        Module::open(&mut app, Request::Pid(4242));
+        assert_eq!(app.query, "/opt/tools");
+        assert!(!app.rows_dirty);
+    }
+
+    #[test]
+    fn links_go_out_as_the_suite_links() {
+        use crate::module::{Link as Wire, Module};
+        assert_eq!(link_to_wire(Link::Process(4242)), Wire::Process(4242));
+        assert_eq!(
+            link_to_wire(Link::DiskUsage("/Applications/Tailscale.app".into())),
+            Wire::DiskUsage("/Applications/Tailscale.app".into())
+        );
+        let (mut app, _ctl) = app();
+        app.links = vec![Link::Process(7), Link::DiskUsage("/opt/tools".into())];
+        assert_eq!(
+            Module::take_links(&mut app),
+            [Wire::Process(7), Wire::DiskUsage("/opt/tools".into())]
+        );
+        assert!(Module::take_links(&mut app).is_empty());
     }
 }
