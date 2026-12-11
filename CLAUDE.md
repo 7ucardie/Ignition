@@ -44,4 +44,7 @@ and quitting when stdin closes.
   alone; change it in Patina and copy it into every module. `ignition --patina-module` serves `App`
   through it (`serve_module` in src/gui.rs); served, Ignition takes its look from Patina and never sets
   visuals. Standalone, `ignition` and `ignition <search>` stay as they are.
+- The right-click menu of a row and the Item menu in the menu bar are built from the same list,
+  `item_entries`; the inspector's buttons are drawn from it too. An item action is added there, never
+  to one of them alone.
 - Comment only the why. Update README.md when a source, column, action or script changes.

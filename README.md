@@ -80,8 +80,9 @@ program, each with Reveal in Finder and Copy Path, the arguments, every trigger 
 pid and last exit status, who signed it with identifier and team, and the raw definition folded away:
 the plist as indented text, or the cron line.
 
-**Actions**, in the inspector, on right-click and in the Item menu: Reveal Definition, Reveal Program,
-Copy Path, Copy Label, and Disable… or Enable…. With [Redline](https://github.com/7ucardie/Redline)
+**Actions**, in the Item menu and on right-click: Reveal Definition, Reveal Program, Copy Path, Copy
+Label, and Disable… or Enable…; the inspector has Copy Label, the Inspect links and Disable… or Enable…
+as buttons, and Reveal in Finder and Copy Path under each path. With [Redline](https://github.com/7ucardie/Redline)
 installed, Inspect in Redline opens the running process of an item there; with
 [RustDU](https://github.com/7ucardie/RustDU) installed, Inspect in RustDU opens the app the program
 lives in, or else its folder.
@@ -94,7 +95,8 @@ extensions and what apps register themselves show the button greyed out with the
 switched in System Settings › General › Login Items & Extensions. Nothing under `/System` offers it.
 
 **Menus** are in the macOS menu bar: File (Rescan), View (Hide Apple, the scope, Find) and Item (the
-actions above, for the selected item).
+actions above, for the selected item). Right-clicking a row selects it and opens the same Item menu
+for it: the same entries in the same order and groups, greyed out where the menu bar greys them out.
 
 Click selects, ↑ and ↓ move the selection, Esc clears the search and then the selection.
 `ignition tailscale` starts with that search.

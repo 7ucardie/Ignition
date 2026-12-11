@@ -129,6 +129,9 @@ enum Action {
     RustDu(String),
     /// Open the Disable or Enable dialog for the item with this id.
     AskToggle(String),
+    /// An entry of the Item menu (its id) for the item with this id, from its right-click
+    /// menu or the inspector.
+    Item(String, String),
 }
 
 /// The dialog in front of `launchd::set_enabled`.
@@ -263,33 +266,7 @@ impl App {
             MenuItem::Separator,
             item("view.find", "Find…").shortcut(SEARCH_KEY),
         ];
-        let chosen = self.chosen();
-        let has = |f: fn(&Item) -> bool| chosen.is_some_and(f);
-        let running = chosen.is_some_and(|i| matches!(i.state, State::Running(_)));
-        let mut entries = vec![
-            item("item.reveal_definition", "Reveal Definition")
-                .enabled(has(|i| i.definition.is_some())),
-            item("item.reveal_program", "Reveal Program")
-                .enabled(has(|i| i.program.is_some() && !i.missing)),
-            item("item.copy_path", "Copy Path").enabled(has(|i| copy_path(i).is_some())),
-            item("item.copy_label", "Copy Label").enabled(has(|i| !i.label.is_empty())),
-            MenuItem::Separator,
-        ];
-        // Standalone, only the sibling apps that are installed are offered.
-        if self.embedded || self.redline.is_some() {
-            entries.push(item("item.redline", "Inspect in Redline").enabled(running));
-        }
-        if self.embedded || self.rustdu.is_some() {
-            entries.push(
-                item("item.rustdu", "Inspect in RustDU").enabled(has(|i| disk_target(i).is_some())),
-            );
-        }
-        entries.push(MenuItem::Separator);
-        let enable = chosen.is_some_and(|i| i.disabled);
-        entries.push(
-            item("item.toggle", if enable { "Enable…" } else { "Disable…" })
-                .enabled(chosen.is_some_and(|i| toggle(i) == Toggle::Offer)),
-        );
+        let entries = item_entries(self.chosen(), self.caps());
         vec![
             Menu {
                 title: "File".to_string(),
@@ -344,6 +321,14 @@ impl App {
         };
         if let Some(action) = action {
             self.apply(action, ctx);
+        }
+    }
+
+    fn caps(&self) -> Caps {
+        // Standalone, only the sibling apps that are installed are offered.
+        Caps {
+            redline: self.embedded || self.redline.is_some(),
+            rustdu: self.embedded || self.rustdu.is_some(),
         }
     }
 
@@ -593,6 +578,10 @@ impl App {
                     );
                 }
             }
+            Action::Item(item, entry) => {
+                self.selected = Some(item);
+                self.menu_action(ctx, &entry);
+            }
             Action::AskToggle(id) => {
                 if let Some(item) = self.items.iter().find(|i| i.id == id)
                     && toggle(item) == Toggle::Offer
@@ -738,10 +727,7 @@ impl App {
     }
 
     fn table(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        let caps = Caps {
-            redline: self.embedded || self.redline.is_some(),
-            rustdu: self.embedded || self.rustdu.is_some(),
-        };
+        let caps = self.caps();
         if !self.scanned {
             ui.centered_and_justified(|ui| {
                 ui.weak("Looking for everything that starts by itself…");
@@ -827,7 +813,12 @@ impl App {
                     if resp.clicked() || resp.secondary_clicked() {
                         actions.push(Action::Select(item.id.clone()));
                     }
-                    resp.context_menu(|ui| item_menu(ui, item, caps, actions));
+                    resp.context_menu(|ui| {
+                        let entries = item_entries(Some(item), caps);
+                        if let Some(id) = draw_entries(ui, item, &entries, false) {
+                            actions.push(Action::Item(item.id.clone(), id));
+                        }
+                    });
                 });
             });
         for col in header_clicks {
@@ -836,10 +827,7 @@ impl App {
     }
 
     fn inspector(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        let caps = Caps {
-            redline: self.embedded || self.redline.is_some(),
-            rustdu: self.embedded || self.rustdu.is_some(),
-        };
+        let caps = self.caps();
         let Some(item) = self.chosen() else { return };
         let sig = signed(item, &self.sigs);
         egui::Panel::right("inspector")
@@ -1271,48 +1259,119 @@ struct Caps {
     rustdu: bool,
 }
 
-fn item_buttons(ui: &mut egui::Ui, item: &Item, caps: Caps, actions: &mut Vec<Action>) {
-    if !item.label.is_empty() && ui.button("Copy Label").clicked() {
-        actions.push(Action::Copy(item.label.clone()));
+/// The Item menu for this item, greyed out when there is none. The menu bar shows it for the
+/// selected row and the right-click menu for the row clicked: one list, so they cannot differ.
+fn item_entries(item: Option<&Item>, caps: Caps) -> Vec<MenuItem> {
+    let action = MenuItem::action;
+    let has = |f: fn(&Item) -> bool| item.is_some_and(f);
+    let mut entries = vec![
+        action("item.reveal_definition", "Reveal Definition")
+            .enabled(has(|i| i.definition.is_some())),
+        action("item.reveal_program", "Reveal Program")
+            .enabled(has(|i| i.program.is_some() && !i.missing)),
+        action("item.copy_path", "Copy Path").enabled(has(|i| copy_path(i).is_some())),
+        action("item.copy_label", "Copy Label").enabled(has(|i| !i.label.is_empty())),
+    ];
+    let mut links = Vec::new();
+    if caps.redline {
+        links.push(
+            action("item.redline", "Inspect in Redline")
+                .enabled(has(|i| matches!(i.state, State::Running(_)))),
+        );
     }
-    if caps.redline
-        && let State::Running(pid) = item.state
-        && ui
-            .button("Inspect in Redline")
-            .on_hover_text(format!("The running process, pid {pid}"))
-            .clicked()
-    {
-        actions.push(Action::Redline(pid));
+    if caps.rustdu {
+        links.push(
+            action("item.rustdu", "Inspect in RustDU").enabled(has(|i| disk_target(i).is_some())),
+        );
     }
-    if caps.rustdu
-        && let Some(target) = disk_target(item)
-        && ui
-            .button("Inspect in RustDU")
-            .on_hover_text(format!("Disk usage of {target}"))
-            .clicked()
-    {
-        actions.push(Action::RustDu(target));
+    if !links.is_empty() {
+        entries.push(MenuItem::Separator);
+        entries.extend(links);
     }
-    let verb = if item.disabled {
-        "Enable…"
-    } else {
-        "Disable…"
-    };
-    match toggle(item) {
-        Toggle::Offer => {
-            if ui
-                .button(verb)
-                .on_hover_text("Asks first. Takes effect at your next login; no file is changed")
-                .clicked()
-            {
-                actions.push(Action::AskToggle(item.id.clone()));
+    entries.push(MenuItem::Separator);
+    let enable = has(|i| i.disabled);
+    entries.push(
+        action("item.toggle", if enable { "Enable…" } else { "Disable…" })
+            .enabled(has(|i| toggle(i) == Toggle::Offer)),
+    );
+    entries
+}
+
+/// What hovering an Item menu entry for this item says; for a greyed-out one, why.
+fn entry_tip(item: &Item, id: &str) -> Option<String> {
+    match id {
+        "item.redline" => match item.state {
+            State::Running(pid) => Some(format!("The running process, pid {pid}")),
+            _ => None,
+        },
+        "item.rustdu" => disk_target(item).map(|t| format!("Disk usage of {t}")),
+        "item.toggle" => match toggle(item) {
+            Toggle::Offer => {
+                Some("Asks first. Takes effect at your next login; no file is changed".into())
             }
+            Toggle::Refuse(why) => Some(why.into()),
+            Toggle::Never => None,
+        },
+        _ => None,
+    }
+}
+
+/// Draws Item menu entries as buttons and returns the id of the one clicked. `compact` is the
+/// inspector's row of buttons: no separators, and a greyed-out entry only when it says why.
+fn draw_entries(
+    ui: &mut egui::Ui,
+    item: &Item,
+    entries: &[MenuItem],
+    compact: bool,
+) -> Option<String> {
+    let mut clicked = None;
+    for entry in entries {
+        match entry {
+            MenuItem::Separator if !compact => {
+                ui.separator();
+            }
+            MenuItem::Action {
+                id, label, enabled, ..
+            } => {
+                let tip = entry_tip(item, id);
+                if compact && !enabled && tip.is_none() {
+                    continue;
+                }
+                let mut resp = ui.add_enabled(*enabled, egui::Button::new(label));
+                if let Some(tip) = tip {
+                    resp = resp.on_hover_text(&tip).on_disabled_hover_text(tip);
+                }
+                if resp.clicked() {
+                    clicked = Some(id.clone());
+                    if !compact {
+                        ui.close();
+                    }
+                }
+            }
+            _ => {}
         }
-        Toggle::Refuse(why) => {
-            ui.add_enabled(false, egui::Button::new(verb))
-                .on_disabled_hover_text(why);
-        }
-        Toggle::Never => {}
+    }
+    clicked
+}
+
+/// The inspector's buttons: these entries of the Item menu, as the menu has them.
+const INSPECTOR_ENTRIES: [&str; 4] = [
+    "item.copy_label",
+    "item.redline",
+    "item.rustdu",
+    "item.toggle",
+];
+
+fn item_buttons(ui: &mut egui::Ui, item: &Item, caps: Caps, actions: &mut Vec<Action>) {
+    let entries: Vec<MenuItem> = item_entries(Some(item), caps)
+        .into_iter()
+        .filter(|e| match e {
+            MenuItem::Action { id, .. } => INSPECTOR_ENTRIES.contains(&id.as_str()),
+            _ => false,
+        })
+        .collect();
+    if let Some(id) = draw_entries(ui, item, &entries, true) {
+        actions.push(Action::Item(item.id.clone(), id));
     }
 }
 
@@ -1412,77 +1471,6 @@ fn path_field(ui: &mut egui::Ui, label: &str, path: &str, exists: bool, actions:
         }
     });
     ui.add_space(4.0);
-}
-
-fn item_menu(ui: &mut egui::Ui, item: &Item, caps: Caps, actions: &mut Vec<Action>) {
-    let mut links = false;
-    if caps.redline
-        && let State::Running(pid) = item.state
-    {
-        links = true;
-        if ui.button("Inspect in Redline").clicked() {
-            actions.push(Action::Redline(pid));
-            ui.close();
-        }
-    }
-    if caps.rustdu
-        && let Some(target) = disk_target(item)
-    {
-        links = true;
-        if ui
-            .button("Inspect in RustDU")
-            .on_hover_text(format!("Disk usage of {target}"))
-            .clicked()
-        {
-            actions.push(Action::RustDu(target));
-            ui.close();
-        }
-    }
-    if links {
-        ui.separator();
-    }
-    if let Some(definition) = &item.definition
-        && ui.button("Reveal Definition").clicked()
-    {
-        actions.push(Action::Reveal(definition.to_string_lossy().into_owned()));
-        ui.close();
-    }
-    if let Some(program) = item.program.as_ref().filter(|_| !item.missing)
-        && ui.button("Reveal Program").clicked()
-    {
-        actions.push(Action::Reveal(program.clone()));
-        ui.close();
-    }
-    if let Some(path) = copy_path(item)
-        && ui.button("Copy Path").clicked()
-    {
-        actions.push(Action::Copy(path));
-        ui.close();
-    }
-    if !item.label.is_empty() && ui.button("Copy Label").clicked() {
-        actions.push(Action::Copy(item.label.clone()));
-        ui.close();
-    }
-    let verb = if item.disabled {
-        "Enable…"
-    } else {
-        "Disable…"
-    };
-    match toggle(item) {
-        Toggle::Offer => {
-            ui.separator();
-            if ui.button(verb).clicked() {
-                actions.push(Action::AskToggle(item.id.clone()));
-                ui.close();
-            }
-        }
-        Toggle::Refuse(why) => {
-            ui.separator();
-            ui.add_enabled(false, egui::Button::new(verb))
-                .on_disabled_hover_text(why);
-        }
-        Toggle::Never => {}
-    }
 }
 
 // MARK: cells and widgets
@@ -2154,6 +2142,63 @@ mod tests {
         assert_eq!(label.as_deref(), Some("Enable…"));
         app.menu_action(&egui::Context::default(), "item.toggle");
         assert!(app.confirm.is_some_and(|c| c.enable));
+    }
+
+    #[test]
+    fn the_right_click_menu_is_the_item_menu_of_the_menu_bar() {
+        let (mut app, _ctl) = app();
+        let (mut items, _) = sample();
+        items[2].state = State::Running(4242);
+        items[3].disabled = true;
+        app.items = items;
+        let item_menu = |app: &App| {
+            app.menus()
+                .into_iter()
+                .find(|m| m.title == "Item")
+                .expect("an Item menu")
+                .items
+        };
+        let enabled = |entries: &[MenuItem]| -> Vec<(String, bool)> {
+            entries
+                .iter()
+                .filter_map(|e| match e {
+                    MenuItem::Action { id, enabled, .. } => Some((id.clone(), *enabled)),
+                    _ => None,
+                })
+                .collect()
+        };
+        let mut greyed = 0;
+        for embedded in [true, false] {
+            app.embedded = embedded;
+            app.redline = None;
+            app.rustdu = None;
+            for item in app.items.clone() {
+                app.selected = Some(item.id.clone());
+                let bar = item_menu(&app);
+                let row = item_entries(Some(&item), app.caps());
+                // Labels, order, separators and what is greyed out.
+                assert_eq!(row, bar, "{}", item.name);
+                assert_eq!(enabled(&row), enabled(&bar));
+                greyed += enabled(&row).iter().filter(|(_, on)| !on).count();
+            }
+        }
+        assert!(
+            greyed > 0,
+            "some entries are greyed out, and both menus agree on them"
+        );
+
+        // An entry chosen on a row acts on that row, even with another one selected, and
+        // Disable… still only opens the dialog.
+        app.embedded = true;
+        app.selected = Some(app.items[0].id.clone());
+        let ctx = egui::Context::default();
+        let zeta = app.items[2].id.clone();
+        app.apply(Action::Item(zeta.clone(), "item.toggle".into()), &ctx);
+        assert_eq!(app.selected.as_ref(), Some(&zeta));
+        let confirm = app.confirm.take().expect("the dialog is open");
+        assert_eq!(confirm.label, "local.zeta");
+        app.apply(Action::Item(zeta, "item.redline".into()), &ctx);
+        assert_eq!(app.take_links(), [Link::Process(4242)]);
     }
 
     #[test]
