@@ -744,6 +744,9 @@ impl App {
             });
             return;
         }
+        // A selectable label takes a click on its text as the start of a selection, so the
+        // row under it would not be selected; the inspector is where text is copied from.
+        ui.style_mut().interaction.selectable_labels = false;
         let (items, rows, sort, sigs) = (&self.items, &self.rows, self.sort, &self.sigs);
         let selected = self.selected.as_deref();
         let mut header_clicks: Vec<Col> = Vec::new();
