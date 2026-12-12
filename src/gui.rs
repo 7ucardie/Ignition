@@ -1013,7 +1013,7 @@ fn signed<'a>(item: &Item, sigs: &'a HashMap<String, Option<Signature>>) -> Sign
     }
 }
 
-fn signer_label(signer: &Signer) -> String {
+pub(crate) fn signer_label(signer: &Signer) -> String {
     match signer {
         Signer::Apple => "Apple".to_string(),
         Signer::AppStore => "App Store".to_string(),
@@ -1028,7 +1028,7 @@ fn signer_label(signer: &Signer) -> String {
 /// What Hide Apple leaves out: everything under /System, and everything whose program Apple
 /// signed. A definition outside /System that starts a program that ships with macOS
 /// (`/bin/sh -c …`, `/usr/bin/python3 script`) stays: someone else put it there.
-fn is_apple(item: &Item, signer: Option<&Signer>) -> bool {
+pub(crate) fn is_apple(item: &Item, signer: Option<&Signer>) -> bool {
     if item.in_system() {
         return true;
     }

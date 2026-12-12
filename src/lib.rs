@@ -7,6 +7,8 @@ compile_error!(
 );
 
 mod btm;
+/// `ignition-cli`: the scan on the command line.
+pub mod cli;
 mod cron;
 mod definition;
 mod extensions;
