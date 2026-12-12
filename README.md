@@ -127,6 +127,8 @@ Programs on the sealed system volume (`/System`, `/bin`, `/sbin`, and `/usr` exc
 taken to be Apple's without running `codesign`: nothing but macOS can be there. A script is shown as
 "script": it is text for an interpreter, not signed as programs are.
 
+**Flows:** [docs/FLOWS.md](docs/FLOWS.md) walks through the common questions step by step, alone and together with the other apps in Patina.
+
 ## Build and run
 
 ```sh
