@@ -20,6 +20,8 @@ mod identity;
 mod item;
 #[cfg(target_os = "macos")]
 mod launchd;
+// The Linux parsers build and are tested on macOS too; only Linux calls them.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod linux;
 #[cfg(target_os = "macos")]
 pub mod menu;
