@@ -1,10 +1,12 @@
 //! `ignition-cli`: everything that starts by itself, on the command line, for a terminal or a script.
 //! A table, or JSON with `--json`. It only reads: it never enables or disables anything.
 
+#[cfg(target_os = "macos")]
 use crate::gui::{is_apple, signer_label};
-use crate::identity::{self, Signature, Signer};
+use crate::identity::Signature;
+#[cfg(target_os = "macos")]
+use crate::identity::Signer;
 use crate::item::{Item, Kind};
-use crate::scan;
 use std::io::Write;
 use std::process::ExitCode;
 
@@ -99,9 +101,12 @@ fn kind(v: &str) -> Result<Kind, String> {
         "hook" => Kind::LoginHook,
         "sysext" => Kind::SystemExtension,
         "kext" => Kind::KernelExtension,
+        "service" => Kind::Service,
+        "timer" => Kind::Timer,
+        "autostart" => Kind::Autostart,
         _ => {
             return Err(format!(
-                "--kind is agent, daemon, login, cron, hook, sysext or kext, not {v:?}"
+                "--kind is agent, daemon, login, cron, hook, sysext or kext (on Linux service, timer, autostart or cron), not {v:?}"
             ));
         }
     })
@@ -140,7 +145,10 @@ pub fn output(args: &[String]) -> Result<String, String> {
 }
 
 fn run(opts: &Opts) -> String {
-    let items = scan::scan().items;
+    #[cfg(target_os = "macos")]
+    let items = crate::scan::scan().items;
+    #[cfg(target_os = "linux")]
+    let items = crate::linux::scan();
     let sigs = signatures(&items);
     let rows = select(&items, &sigs, opts);
     if opts.json {
@@ -152,6 +160,12 @@ fn run(opts: &Opts) -> String {
 
 /// `codesign` for every item that is not part of the sealed system, a few at a time: it takes tens
 /// of milliseconds each.
+#[cfg(target_os = "linux")]
+fn signatures(items: &[Item]) -> Vec<Option<Signature>> {
+    vec![None; items.len()]
+}
+
+#[cfg(target_os = "macos")]
 fn signatures(items: &[Item]) -> Vec<Option<Signature>> {
     let mut out: Vec<Option<Signature>> = vec![None; items.len()];
     std::thread::scope(|s| {
@@ -161,7 +175,7 @@ fn signatures(items: &[Item]) -> Vec<Option<Signature>> {
                     if !item.in_system()
                         && let Some(path) = &item.sign_path
                     {
-                        *slot = Some(identity::signature(path));
+                        *slot = Some(crate::identity::signature(path));
                     }
                 }
             });
@@ -185,7 +199,7 @@ pub fn select<'a>(items: &'a [Item], sigs: &'a [Option<Signature>], o: &Opts) ->
         .map(|(item, sig)| Row {
             item,
             sig: sig.as_ref(),
-            apple: is_apple(item, sig.as_ref().map(|s| &s.signer)),
+            apple: system_item(item, sig.as_ref()),
         })
         .filter(|r| o.all || !r.apple)
         .filter(|r| o.kind.is_none_or(|k| r.item.kind == k))
@@ -205,7 +219,25 @@ pub fn select<'a>(items: &'a [Item], sigs: &'a [Option<Signature>], o: &Opts) ->
     rows
 }
 
+/// Part of the operating system: Apple's on a Mac, the distribution's on Linux.
+#[cfg(target_os = "macos")]
+fn system_item(item: &Item, sig: Option<&Signature>) -> bool {
+    is_apple(item, sig.map(|s| &s.signer))
+}
+
+#[cfg(target_os = "linux")]
+fn system_item(item: &Item, _sig: Option<&Signature>) -> bool {
+    crate::linux::is_system(item)
+}
+
 /// Not vouched for by Apple, the App Store or a developer Apple identified; a system item is.
+/// Linux has no signatures to go by: what is not the distribution's own counts.
+#[cfg(target_os = "linux")]
+fn untrusted(r: &Row) -> bool {
+    !r.apple
+}
+
+#[cfg(target_os = "macos")]
 fn untrusted(r: &Row) -> bool {
     match r.sig.map(|s| &s.signer) {
         Some(Signer::Apple | Signer::AppStore | Signer::Developer(_)) => false,
@@ -225,6 +257,13 @@ fn matches(item: &Item, needle: &str) -> bool {
     hay.iter().any(|h| h.to_lowercase().contains(needle))
 }
 
+/// Linux programs carry no signature Ignition can check; saying so keeps "unsigned" for a Mac.
+#[cfg(target_os = "linux")]
+fn signed_by(_r: &Row) -> String {
+    "not checked on Linux".into()
+}
+
+#[cfg(target_os = "macos")]
 fn signed_by(r: &Row) -> String {
     match r.sig {
         Some(s) => signer_label(&s.signer),
@@ -367,7 +406,11 @@ fn json_str(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "macos")]
+    use crate::identity::Signer;
+    #[cfg(target_os = "macos")]
     use crate::item::{Scope, State};
+    #[cfg(target_os = "macos")]
     use std::path::PathBuf;
 
     fn args(s: &str) -> Vec<String> {
@@ -398,6 +441,7 @@ mod tests {
         assert!(output(&args("--version")).is_err());
     }
 
+    #[cfg(target_os = "macos")]
     fn item(kind: Kind, scope: Scope, name: &str, def: &str, program: &str) -> Item {
         let mut i = Item::new(kind, scope, def.into(), name.into());
         i.label = name.into();
@@ -409,6 +453,7 @@ mod tests {
         i
     }
 
+    #[cfg(target_os = "macos")]
     fn sig(signer: Signer) -> Option<Signature> {
         Some(Signature {
             signer,
@@ -418,6 +463,7 @@ mod tests {
         })
     }
 
+    #[cfg(target_os = "macos")]
     fn fixture() -> (Vec<Item>, Vec<Option<Signature>>) {
         let mut running = item(
             Kind::LaunchAgent,
@@ -461,6 +507,7 @@ mod tests {
         )
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn selects_like_the_window() {
         let (items, sigs) = fixture();
@@ -485,6 +532,7 @@ mod tests {
         assert_eq!(names(&opts("-n 1")), ["com.acme.sync"]);
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn text_and_json_without_arguments_by_default() {
         let (items, sigs) = fixture();
@@ -512,6 +560,7 @@ mod tests {
     }
 
     /// Reads this Mac's real launchd folders.
+    #[cfg(target_os = "macos")]
     #[test]
     fn lists_this_mac() {
         let j = output(&args("--json --all --kind daemon")).unwrap();
@@ -520,5 +569,14 @@ mod tests {
             j.contains("\"scope\":\"System\""),
             "no system daemon in {j}"
         );
+    }
+
+    /// Reads this machine's systemd, cron and autostart folders; a container may have none.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn lists_this_linux_machine() {
+        let j = output(&args("--json --all")).unwrap();
+        assert!(j.starts_with("{\"items\":["), "{j}");
+        assert!(!j.contains("\"signed_by\":\"\""), "{j}");
     }
 }

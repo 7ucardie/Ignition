@@ -1,6 +1,9 @@
 //! `ignition --patina-module` as Patina starts it: it says hello, draws a first frame when asked,
 //! and quits when told to or when Patina goes away.
 
+// The module draws the window, which is macOS only.
+#![cfg(target_os = "macos")]
+
 use ignition::module::{self, FromModule, ToModule};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
