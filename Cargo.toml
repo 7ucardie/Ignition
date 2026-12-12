@@ -5,6 +5,8 @@ edition = "2024"
 rust-version = "1.95"
 description = "See everything that starts by itself on your Mac: launch agents and daemons, login items, cron jobs, hooks and extensions"
 license = "MIT"
+keywords = ["macos", "launchd", "launch-agents", "login-items", "startup"]
+categories = ["os::macos-apis", "gui"]
 repository = "https://github.com/7ucardie/Ignition"
 
 [dependencies]
