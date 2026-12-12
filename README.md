@@ -171,6 +171,8 @@ installed (units under `/usr/lib` or `/lib`), and `--unsigned` keeps what it did
 cargo install --git https://github.com/7ucardie/Ignition --bin ignition-cli
 ```
 
+Each release also has `ignition-cli` for Linux, x86-64 and arm64: `ignition-cli-<version>-linux-amd64.tar.gz` and `-arm64.tar.gz`, listed in `SHA256SUMS`.
+
 ## Build and run
 
 ```sh
