@@ -1,5 +1,5 @@
 [package]
-name = "ignition"
+name = "patina-ignition"
 version = "0.2.0"
 edition = "2024"
 rust-version = "1.95"
@@ -8,6 +8,14 @@ license = "MIT"
 keywords = ["macos", "launchd", "launch-agents", "login-items", "startup"]
 categories = ["os::macos-apis", "gui"]
 repository = "https://github.com/7ucardie/Ignition"
+
+# The crate is patina-ignition on crates.io; the library and the program keep their names.
+[lib]
+name = "ignition"
+
+[[bin]]
+name = "ignition"
+path = "src/main.rs"
 
 [dependencies]
 libc = "0.2.191"
