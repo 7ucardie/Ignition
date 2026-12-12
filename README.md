@@ -129,6 +129,29 @@ taken to be Apple's without running `codesign`: nothing but macOS can be there. 
 
 **Flows:** [docs/FLOWS.md](docs/FLOWS.md) walks through the common questions step by step, alone and together with the other apps in Patina.
 
+## Command line
+
+`ignition-cli` is the same scan without the window: for a terminal, a script, or Patina's AI mode. It prints
+a table, or JSON with `--json`, and only reads.
+
+```sh
+ignition-cli                      # everything that is not Apple's own
+ignition-cli --unsigned           # only what no identified developer signed
+ignition-cli --kind daemon --json | jq '.items[].name'
+ignition-cli vpn                  # name, label, program or app contains "vpn"
+```
+
+| Option | Does |
+| --- | --- |
+| `--all` | Apple's own items too (left out by default, as with Hide Apple) |
+| `--kind KIND` | Only `agent`, `daemon`, `login`, `cron`, `hook`, `sysext` or `kext` |
+| `--unsigned` | Only items not signed by Apple, the App Store or a developer Apple identified |
+| `--args` | Show program arguments; off by default, because they can hold tokens |
+| `-n`, `--top N` | How many rows (default all) |
+| `--json` | JSON instead of a table |
+
+Environment variables are never shown, as in the window.
+
 ## Build and run
 
 ```sh
@@ -164,6 +187,7 @@ SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" sh packaging/macos-
 ```
 src/main.rs        the program: `ignition::run` with an optional search, or a Patina module
 src/lib.rs         the library: `App`, `Link`, `run` and `serve_module`, for the Patina suite
+src/cli.rs         `ignition-cli` (src/bin/ignition-cli.rs): options, the table and JSON
 src/menu.rs        the menus as data, and the macOS menu bar built from them
 src/module.rs      the Patina module protocol, copied verbatim from Patina
 src/item.rs        one item, whatever it was found in, and when it starts in words

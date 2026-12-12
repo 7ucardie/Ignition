@@ -19,7 +19,7 @@ launchd), so they only run on macOS. Keep parsing in plain functions with a fixt
 `parse_launchd`, `parse_info`, `render`, `parse_list`, `parse_disabled`, `parse_print_services`,
 `toggle_command`, `parse_crontab`, `btm::parse`, `parse_systemextensions`, `parse_codesign`,
 `starts_text`, `calendar_words`, `plist_item`, `state_of`, `is_apple`, `build_rows`, `matches`, `toggle`,
-`search_for`, `link_to_wire`. tests/module.rs runs the binary as a module: hello, a first frame, Quit,
+`search_for`, `link_to_wire`, and for `ignition-cli` `cli::parse`, `select`, `text`, `json`. tests/module.rs runs the binary as a module: hello, a first frame, Quit,
 and quitting when stdin closes.
 
 ## Rules
@@ -29,6 +29,8 @@ and quitting when stdin closes.
   the label and the program. It is offered only where `toggle` says so: a launch agent of the user's own
   session with a plist in a LaunchAgents folder, never one under /System. No `bootout`, and no file is
   ever modified or deleted. Tests and checks never call it.
+- `ignition-cli` (src/cli.rs) is the scan on the command line, and `cli::output` the same for Patina's AI
+  mode. It only reads: it never calls `launchd::set_enabled`. Program arguments only with `--args`.
 - Never ask for a password and never run anything with sudo. `sfltool dumpbtm` is only run when Ignition
   itself is root.
 - The window never waits on the disk or a subprocess: the scan and the launchd refresh run on the scan
