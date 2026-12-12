@@ -10,6 +10,10 @@ categories = ["os::macos-apis", "gui"]
 repository = "https://github.com/7ucardie/Ignition"
 
 [dependencies]
+libc = "0.2.191"
+
+# The window, the menu bar, the module protocol and launchd's property lists: macOS only.
+[target.'cfg(target_os = "macos")'.dependencies]
 eframe = "0.38.0"
 # egui's own types (input, meshes, textures, visuals) are what goes over the pipes when Ignition
 # runs as a Patina module (src/module.rs).
@@ -23,7 +27,6 @@ postcard = { version = "1.2.0", default-features = false, features = ["use-std"]
 # The system fonts eframe falls back on, for a module's own context (src/module.rs).
 egui_system_font_provider = { version = "0.38.0", default-features = false }
 egui_extras = { version = "0.38.0", default-features = false }
-libc = "0.2.191"
 # The macOS menu bar. The version tray-icon 0.28 uses in RustDU and Hangar, so Patina has one.
 muda = { version = "0.22.2", default-features = false }
 # Property lists, XML and binary, in pure Rust. No serde: the values are walked by hand.

@@ -1148,6 +1148,7 @@ fn toggle(item: &Item) -> Toggle {
             Toggle::Refuse(NEEDS_ADMIN)
         }
         Kind::CronJob | Kind::LoginHook => Toggle::Never,
+        Kind::Service | Kind::Timer | Kind::Autostart => Toggle::Never,
     }
 }
 
@@ -1220,6 +1221,9 @@ fn describe(item: &Item) -> String {
         (Kind::KernelExtension, _) => {
             "A third-party kernel extension: code that runs inside the kernel once it is loaded.".to_string()
         }
+        (Kind::Service, _) => "A systemd service that starts by itself.".to_string(),
+        (Kind::Timer, _) => "A systemd timer: it starts a service on its schedule.".to_string(),
+        (Kind::Autostart, _) => "An entry the desktop session opens at login.".to_string(),
     }
 }
 

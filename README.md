@@ -152,6 +152,25 @@ ignition-cli vpn                  # name, label, program or app contains "vpn"
 
 Environment variables are never shown, as in the window.
 
+### On Linux
+
+`ignition-cli` also builds and runs on Linux, for a server you look at with
+[Lookout](https://github.com/7ucardie/Lookout) or over ssh; the window stays macOS only. It lists:
+
+- **Services** and **timers** of systemd that are enabled, the system's and your own (`systemctl
+  list-unit-files` and `systemctl show`, which only read). Of a service's command only the program:
+  never its arguments, and never the unit's environment.
+- **Cron jobs**: your crontab, `/etc/crontab` and `/etc/cron.d`.
+- **Autostart** entries of the desktop session (`~/.config/autostart`, `/etc/xdg/autostart`).
+
+`--kind` takes `service`, `timer`, `autostart` or `cron`. Linux programs have no signature Ignition
+can check, so "Signed by" says "not checked on Linux"; `--all` adds what the distribution itself
+installed (units under `/usr/lib` or `/lib`), and `--unsigned` keeps what it did not.
+
+```sh
+cargo install --git https://github.com/7ucardie/Ignition --bin ignition-cli
+```
+
 ## Build and run
 
 ```sh
@@ -198,6 +217,7 @@ src/cron.rs        crontab lines and their schedule in words
 src/extensions.rs  system extensions from systemextensionsctl
 src/identity.rs    the app a program belongs to and its code signature
 src/scan.rs        background thread: reads every source and builds the items
+src/linux.rs       Linux: systemd units, cron and autostart entries as items
 src/gui.rs         window: toolbar, table, inspector, the confirmation dialog; the module's `open`
 tests/module.rs    the binary run as a Patina module
 assets/            icon

@@ -354,54 +354,7 @@ fn cron_items() -> Vec<Item> {
     items
 }
 
-/// The jobs of a crontab: this user's own, or with `file` the system's, whose lines name
-/// the user to run as.
-pub fn crontab_items(text: &str, file: Option<&Path>) -> Vec<Item> {
-    let scope = if file.is_some() {
-        Scope::AllUsers
-    } else {
-        Scope::You
-    };
-    let place = file.map_or("yours".to_string(), |f| f.display().to_string());
-    cron::parse_crontab(text, file.is_some())
-        .into_iter()
-        .enumerate()
-        .map(|(n, parsed)| {
-            let id = format!("{}:{place}:{n}", Kind::CronJob.label());
-            let mut item = match parsed {
-                Ok(job) => {
-                    let mut item = Item::new(Kind::CronJob, scope, id, job.command.clone())
-                        .with_triggers(Triggers::fixed(&job.schedule));
-                    item.program = cron::program(&job.command);
-                    item.sign_path = item.program.clone();
-                    item.state = State::Scheduled;
-                    item.detail.push(("Command".to_string(), job.command));
-                    if let Some(user) = job.user {
-                        item.detail.push(("Runs as".to_string(), user));
-                    }
-                    item.raw = job.line;
-                    item
-                }
-                Err(bad) => {
-                    let mut item = Item::new(Kind::CronJob, scope, id, bad.line.clone());
-                    item.state = State::Broken;
-                    item.error = Some(bad.error);
-                    item.raw = bad.line;
-                    item
-                }
-            };
-            match file {
-                Some(file) => item.definition = Some(file.to_path_buf()),
-                // It is kept where only root can read it; `crontab -e` edits it.
-                None => item.detail.push((
-                    "Defined in".to_string(),
-                    "your crontab (crontab -l)".to_string(),
-                )),
-            }
-            item
-        })
-        .collect()
-}
+pub use crate::cron::crontab_items;
 
 fn periodic_item(script: &Path, when: &str) -> Item {
     let name = script

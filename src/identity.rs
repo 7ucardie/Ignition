@@ -173,6 +173,8 @@ mod tests {
         assert_eq!(parse_codesign("").signer, Signer::Unknown);
     }
 
+    /// Runs codesign on launchd: macOS only.
+    #[cfg(target_os = "macos")]
     #[test]
     fn this_machine_signs_as_expected() {
         // launchd is Apple's on every Mac; a shell script is not signed at all.

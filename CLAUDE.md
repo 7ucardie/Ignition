@@ -2,7 +2,11 @@
 
 Everything that starts by itself on your Mac: Rust (edition 2024), egui/eframe, the same stack and
 packaging as [Redline](https://github.com/7ucardie/Redline) and [RustDU](https://github.com/7ucardie/RustDU).
-macOS only.
+The window is macOS only; the core and `ignition-cli` also build on Linux (src/linux.rs: systemd
+services and timers, cron, XDG autostart). The window's crates are macOS-only dependencies and its
+modules are behind `#[cfg(target_os = "macos")]` in src/lib.rs. On Linux only a unit's program is kept,
+never its arguments or environment; `parse_unit_files`, `parse_show`, `exec_path`, `timer_words`,
+`unit_item`, `autostart_item` and `is_system` have fixture tests, and CI runs the checks on Linux too.
 
 ## Checks
 

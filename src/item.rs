@@ -11,6 +11,12 @@ pub enum Kind {
     LoginHook,
     SystemExtension,
     KernelExtension,
+    /// Linux: a systemd service that is enabled.
+    Service,
+    /// Linux: a systemd timer that is enabled.
+    Timer,
+    /// Linux: an XDG autostart entry, opened by the desktop session at login.
+    Autostart,
 }
 
 impl Kind {
@@ -23,6 +29,9 @@ impl Kind {
             Kind::LoginHook => "Login hook",
             Kind::SystemExtension => "System extension",
             Kind::KernelExtension => "Kernel extension",
+            Kind::Service => "Service",
+            Kind::Timer => "Timer",
+            Kind::Autostart => "Autostart",
         }
     }
 }
