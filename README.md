@@ -225,3 +225,13 @@ tests/module.rs    the binary run as a Patina module
 assets/            icon
 packaging/         macOS .app script
 ```
+
+## From crates.io
+
+Published as `patina-ignition` when a release is made:
+
+```sh
+cargo install patina-ignition
+```
+
+It installs `ignition` and `ignition-cli`; the library is still called `ignition` in Rust code.
