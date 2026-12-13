@@ -53,4 +53,6 @@ and quitting when stdin closes.
 - The right-click menu of a row and the Item menu in the menu bar are built from the same list,
   `item_entries`; the inspector's buttons are drawn from it too. An item action is added there, never
   to one of them alone.
+- src/suite.rs is the Patina suite as an app on its own shows it, the same file in every app: change
+  it in all of them at once. Its window and entry are only in the standalone window, never embedded.
 - Comment only the why. Update README.md when a source, column, action or script changes.
