@@ -30,6 +30,9 @@ pub mod menu;
 pub mod module;
 #[cfg(target_os = "macos")]
 mod scan;
+/// The rest of the Patina suite, as the window on its own shows it; the same file in every app.
+#[cfg(target_os = "macos")]
+pub mod suite;
 
 #[cfg(target_os = "macos")]
 pub use gui::{App, Link, run, serve_module};
