@@ -28,6 +28,10 @@ and quitting when stdin closes.
 
 ## Rules
 
+- Code by [ponytail](https://github.com/DietrichGebert/ponytail): the smallest change that fully solves the task.
+  In this order: leave it out, reuse what is here, std or macOS itself, a crate already in Cargo.toml, and only
+  then new code. No new dependency for a few lines, no option or abstraction nobody asked for; deleting beats
+  adding. Never cut checks on input from outside, errors that would lose data, security, accessibility or tests.
 - Ignition only reads. The one call that changes anything is `launchd::set_enabled`
   (`launchctl disable` or `enable gui/<uid>/<label>`), behind the Disable and Enable dialog, which names
   the label and the program. It is offered only where `toggle` says so: a launch agent of the user's own
