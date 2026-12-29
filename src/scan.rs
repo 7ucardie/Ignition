@@ -205,10 +205,17 @@ pub fn plist_item(
     item.definition = Some(path.to_path_buf());
     item.owner = owner.cloned();
     // An app's own plist names its program relative to the app.
-    item.program = def.program.or_else(|| {
-        let (_, app) = owner?;
-        Some(app.join(def.bundle_program?).to_string_lossy().into_owned())
-    });
+    let inside = |p: String| match owner {
+        // Joining a full path leaves it as it is.
+        Some((_, app)) => app.join(p).to_string_lossy().into_owned(),
+        None => p,
+    };
+    item.program = match (def.bundle_program, def.program) {
+        (Some(program), _) if owner.is_some() => Some(inside(program)),
+        // A bare name is looked up in the PATH, not in the app.
+        (_, Some(program)) if program.contains('/') => Some(inside(program)),
+        (_, program) => program,
+    };
     item.sign_path = item.program.clone();
     item.args = def.args;
     item.plist_disabled = def.disabled;
@@ -620,6 +627,27 @@ mod tests {
         assert_eq!(item.owner, Some(owner));
         assert!(item.env_hidden);
         assert!(!format!("{item:?}").contains("s3cret"));
+    }
+
+    #[test]
+    fn an_embedded_plist_may_name_its_program_by_a_path_inside_the_app() {
+        let owner: Owner = ("Example".into(), "/Applications/Example.app".into());
+        let plist = "<key>Label</key><string>com.example.agent</string>
+             <key>ProgramArguments</key><array><string>Contents/MacOS/agent</string><string>background</string></array>";
+        assert_eq!(
+            agent(plist, Some(&owner)).program.as_deref(),
+            Some("/Applications/Example.app/Contents/MacOS/agent")
+        );
+        // Without an app there is nothing to look in, and a full path stays what it is.
+        assert_eq!(
+            agent(plist, None).program.as_deref(),
+            Some("Contents/MacOS/agent")
+        );
+        let full = "<key>Label</key><string>x</string><key>Program</key><string>/bin/sh</string>";
+        assert_eq!(
+            agent(full, Some(&owner)).program.as_deref(),
+            Some("/bin/sh")
+        );
     }
 
     #[test]
