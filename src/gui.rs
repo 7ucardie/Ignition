@@ -802,7 +802,7 @@ impl App {
                     row.col(|ui| cell(ui, egui::RichText::new(item.kind.label())));
                     row.col(|ui| cell(ui, egui::RichText::new(item.scope.label()).weak()));
                     row.col(|ui| {
-                        let text = egui::RichText::new(item.state.short());
+                        let text = egui::RichText::new(state_text(item));
                         cell(ui, match state_color(&item.state) {
                             Some(color) => text.color(color),
                             None => text.weak(),
@@ -1550,6 +1550,16 @@ fn name_cell(ui: &mut egui::Ui, item: &Item) {
     ui.add(egui::Label::new(job).truncate());
 }
 
+/// The State cell. Disabling takes effect at the next login: until then the job is still what
+/// launchd says, and the row would not show that anything changed.
+fn state_text(item: &Item) -> String {
+    let state = item.state.short();
+    match item.state {
+        State::Running(_) | State::Loaded if item.disabled => format!("{state}, off at next login"),
+        _ => state.to_string(),
+    }
+}
+
 fn state_color(state: &State) -> Option<egui::Color32> {
     match state {
         State::Running(_) => Some(GREEN),
@@ -2142,6 +2152,19 @@ mod tests {
         ];
         assert_eq!(ids, handled);
         app.menu_action(&ctx, "no.such.item");
+    }
+
+    #[test]
+    fn a_disabled_job_that_still_runs_says_so() {
+        let mut item = sample().0.remove(0);
+        item.state = State::Running(42);
+        item.disabled = true;
+        assert_eq!(state_text(&item), "Running, off at next login");
+        item.state = State::Disabled;
+        assert_eq!(state_text(&item), "Disabled");
+        item.state = State::Running(42);
+        item.disabled = false;
+        assert_eq!(state_text(&item), "Running");
     }
 
     #[test]
