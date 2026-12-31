@@ -63,7 +63,7 @@ release: the Release workflow builds both archives and publishes them.
 | Name | The launchd label, or the name of the helper app, command or extension; then the app it is inside, when there is one |
 | Kind | Launch agent, Launch daemon, Login item, Cron job, Login hook, System extension or Kernel extension |
 | Scope | You: only your session. All users: installed for this Mac. System: part of macOS, under `/System` |
-| State | Running, Loaded, Disabled or Not loaded, as launchd says. On, Off or Unknown for an item an app registered that launchd has not loaded. Scheduled for cron lines and hooks, Installed for kernel extensions, and for a system extension what the system says about it |
+| State | Running, Loaded, Disabled or Not loaded, as launchd says; `Running, off at next login` for one you disabled that is still loaded. On, Off or Unknown for an item an app registered that launchd has not loaded. Scheduled for cron lines and hooks, Installed for kernel extensions, and for a system extension what the system says about it |
 | Starts | What makes it start, in words: `at login`, `at boot`, `kept alive`, `every 5 min`, `daily at 03:15`, `when /path changes`, `on a connection`, or `on demand` |
 | Program | The executable. In red when the file is not there: a missing program is the classic leftover of an uninstalled app |
 | Signed by | Apple, App Store, the name of a developer Apple identified, ad hoc, unsigned, or script |
