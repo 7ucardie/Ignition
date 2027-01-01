@@ -2478,7 +2478,7 @@ checksum = "73072a9470554c8e794778acece2312661218aaabb635600957d952cf01c716e"
 
 [[package]]
 name = "patina-ignition"
-version = "0.4.8"
+version = "0.4.9"
 dependencies = [
  "eframe",
  "egui",
